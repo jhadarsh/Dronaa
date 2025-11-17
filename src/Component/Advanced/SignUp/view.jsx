@@ -93,6 +93,7 @@ export default function SignUp() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    
     setForm((s) => ({ ...s, [name]: value }));
   };
 
@@ -299,7 +300,7 @@ export default function SignUp() {
       <div className="w-full max-w-4xl mt-20 bg-white/80 backdrop-blur-md rounded-2xl shadow-2xl border border-primary/10 overflow-hidden">
         <div className="flex flex-col lg:flex-row min-h-[600px]">
           {/* Left - Brand Section (Matches Hero) */}
-<div className="hidden lg:flex w-full lg:w-2/5 p-8 bg-gradient-to-br from-secondary/20 to-accent1/20 flex-col justify-between relative overflow-hidden">
+          <div className="hidden lg:flex w-full lg:w-2/5 p-8 bg-gradient-to-br from-secondary/20 to-accent1/20 flex-col justify-between relative overflow-hidden">
             <div className="relative z-10">
               <div className="flex items-center gap-3 mb-8">
                 <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-secondary to-accent1 flex items-center justify-center shadow-lg">
@@ -424,21 +425,34 @@ export default function SignUp() {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-primary/80">
-                      Enrollment Number
-                    </label>
-                    <div className="relative">
-                      <BookOpen className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-primary/40" />
-                      <input
-                        name="enrollmentNumber"
-                        value={form.enrollmentNumber}
-                        onChange={handleChange}
-                        placeholder="08315603123"
-                        className="w-full pl-10 pr-4 py-3 border border-primary/10 rounded-xl bg-white/50 focus:ring-2 focus:ring-secondary/20 focus:border-secondary transition-all duration-200 outline-none"
-                      />
-                    </div>
-                  </div>
+               <div className="space-y-2">
+  <label className="text-sm font-medium text-primary/80">
+    Enrollment Number
+  </label>
+
+  <div className="relative">
+    <BookOpen className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-primary/40" />
+
+    <input
+      name="enrollmentNumber"
+      value={form.enrollmentNumber}
+      onChange={handleChange}
+      placeholder="08315603123"
+      type="tel"
+      inputMode="numeric"
+      className="w-full pl-10 pr-4 py-3 border border-primary/10 rounded-xl bg-white/50 focus:ring-2 focus:ring-secondary/20 focus:border-secondary transition-all duration-200 outline-none"
+    />
+  </div>
+
+  {/* Validation Message */}
+  {form.enrollmentNumber.length > 0 &&
+    form.enrollmentNumber.length <= 10 && (
+      <p className="text-red-500 text-xs">
+        Enrollment number must be more than 10 digits.
+      </p>
+    )}
+</div>
+
 
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-primary/80">

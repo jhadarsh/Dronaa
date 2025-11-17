@@ -49,7 +49,7 @@ export default function Admin() {
             Authorization: `Bearer ${token}`,
           },
         });
-
+        console.log(res);
         // expecting { success: true, admin: {...}, tests: [...] }
         if (res.data && res.data.success) {
           setIsAdmin(true);
@@ -237,9 +237,11 @@ export default function Admin() {
                     <RightDt />
                   </div> */}
 
-                    <div className="min-h-[250px] sm:min-h-[300px] md:min-h-[400px]">
-                      <AdminSignupRequests/>
-                  </div>
+                   <div className="min-h-fit">
+
+    <AdminSignupRequests />
+</div>
+
                 </motion.div>
               )}
             </AnimatePresence>

@@ -1,16 +1,15 @@
 // src/pages/AptitudeTestPage.jsx
-import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useEffect } from "react";
+import { motion } from "framer-motion";
 import { RankList, WeakTopics } from "../Test/Ranklist";
 import { TestCard } from "../Test/Testcard";
-import axios from 'axios';
-
+import axios from "axios";
 
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 async function generateReceiptPDF({ title, testId, date, marks, username }) {
   // Load template PDF
-  const existingPdfBytes = await fetch("/receipt_templates.pdf").then(res =>
+  const existingPdfBytes = await fetch("/receipt_templates.pdf").then((res) =>
     res.arrayBuffer()
   );
 
@@ -42,8 +41,6 @@ async function generateReceiptPDF({ title, testId, date, marks, username }) {
   link.download = `receipt_${username}.pdf`;
   link.click();
 }
-
-
 
 const API_BASE =
   (typeof import.meta !== "undefined" && metaImportCheck()) ||
@@ -102,7 +99,15 @@ function combineDateAndTime(dateVal, timeStr) {
   if (isNaN(base.getTime())) return null;
   const { h, m } = parseTimeToHM(timeStr);
   // create local Date using base's year/month/day
-  return new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, m, 0, 0);
+  return new Date(
+    base.getFullYear(),
+    base.getMonth(),
+    base.getDate(),
+    h,
+    m,
+    0,
+    0
+  );
 }
 
 function formatDateForCard(dateVal) {
@@ -111,7 +116,11 @@ function formatDateForCard(dateVal) {
   if (!iso) return "";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function humanDuration(startDateObj, endDateObj) {
@@ -129,9 +138,13 @@ function humanDuration(startDateObj, endDateObj) {
 // combine syllabus tags into expected syllabus array for TestCard
 function buildSyllabus(tags) {
   if (!tags) return [];
-  if (Array.isArray(tags)) return tags.map(tag => ({ topic: tag, description: "" }));
-  if (typeof tags === 'string') {
-    return tags.split(',').map(t => ({ topic: t.trim(), description: "" })).filter(t => t.topic);
+  if (Array.isArray(tags))
+    return tags.map((tag) => ({ topic: tag, description: "" }));
+  if (typeof tags === "string") {
+    return tags
+      .split(",")
+      .map((t) => ({ topic: t.trim(), description: "" }))
+      .filter((t) => t.topic);
   }
   return [];
 }
@@ -154,7 +167,7 @@ const AptitudeTestPage = () => {
     "Time Complexity",
     "Recursion",
     "Binary Trees",
-    "Sorting Algorithms"
+    "Sorting Algorithms",
   ];
 
   // Fetch branch-wise ranked students from API
@@ -167,7 +180,10 @@ const AptitudeTestPage = () => {
           return;
         }
 
-        const res = await axios.get(`${API_BASE}/api/users/rankings/branch/${storedUser.branch}`);
+        const res = await axios.get(
+          `${API_BASE}/api/users/rankings/branch/${storedUser.branch}`
+        );
+        console.log(res);
         if (res && res.data && res.data.results) {
           const apiStudents = res.data.results.map((stu) => ({
             id: String(stu._id), // keep as string to match current user id format
@@ -175,7 +191,7 @@ const AptitudeTestPage = () => {
             marks: stu.totalMarks,
             percentile: stu.enrollmentNumber, // enrollment number as requested earlier
             linkedin: stu.linkedin || "#",
-            rank: stu.rank
+            rank: stu.rank,
           }));
           setStudents(apiStudents);
         } else {
@@ -209,7 +225,8 @@ const AptitudeTestPage = () => {
         });
 
         // API returns { success: true, tests: [...] }
-        const testsArr = (res && res.data && (res.data.tests || res.data)) || [];
+        const testsArr =
+          (res && res.data && (res.data.tests || res.data)) || [];
 
         const mapped = testsArr.map((t) => {
           // normalize date fields (support ISO string, JS Date, or mongo extended $date)
@@ -230,8 +247,14 @@ const AptitudeTestPage = () => {
             null;
 
           // combine with time to create Date objects
-          const startDT = combineDateAndTime(startDateRaw, t.startTime || t.start_time || "");
-          const endDT = combineDateAndTime(endDateRaw, t.endTime || t.end_time || "");
+          const startDT = combineDateAndTime(
+            startDateRaw,
+            t.startTime || t.start_time || ""
+          );
+          const endDT = combineDateAndTime(
+            endDateRaw,
+            t.endTime || t.end_time || ""
+          );
 
           // formatted date shown on card
           const date = formatDateForCard(startDateRaw);
@@ -240,7 +263,9 @@ const AptitudeTestPage = () => {
           const duration = humanDuration(startDT, endDT);
 
           // syllabus
-          const syllabus = buildSyllabus(t.syllabusTags ?? t.syllabus ?? t.syllabus_tags ?? []);
+          const syllabus = buildSyllabus(
+            t.syllabusTags ?? t.syllabus ?? t.syllabus_tags ?? []
+          );
 
           const totalMarks = 100;
 
@@ -263,12 +288,12 @@ const AptitudeTestPage = () => {
           };
         });
 
-        const submittedTestIds = userTests.map(ut => 
-          ut.rawTest?._id || ut.rawTest?.id || ut.id
-        ).filter(Boolean);
+        const submittedTestIds = userTests
+          .map((ut) => ut.rawTest?._id || ut.rawTest?.id || ut.id)
+          .filter(Boolean);
 
-        const filteredUpcomingTests = mapped.filter(test => 
-          !submittedTestIds.includes(test.id)
+        const filteredUpcomingTests = mapped.filter(
+          (test) => !submittedTestIds.includes(test.id)
         );
 
         setUpcomingTests(filteredUpcomingTests);
@@ -285,60 +310,96 @@ const AptitudeTestPage = () => {
     }
   }, [userTests, loadingUserTests]); // Add dependencies
 
-
   // NEW: Fetch tests the current user has taken (me/tests)
-  useEffect(() => {
-    const fetchUserTests = async () => {
-      setLoadingUserTests(true);
-      try {
-        const token = localStorage.getItem("token");
-        if (!token) {
-          setUserTests([]);
-          setLoadingUserTests(false);
-          return;
-        }
-
-        const res = await axios.get(`${API_BASE}/api/users/me/tests`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-
-        // Expected response: { success: true, results: [{ test: {...}, marks }, ...] }
-        const results = (res && res.data && (res.data.results || [])) || [];
-
-        // Map into a convenient shape for the UI
-        const mapped = results.map((entry) => {
-          const testObj = entry.test || {};
-          const marks = typeof entry.marks === "number" ? entry.marks : null;
-
-          // normalize date for display
-          const date = formatDateForCard(testObj.startDate || testObj.startDateStr || testObj.endDate);
-
-          return {
-            id: testObj._id || testObj.id || "",
-            title: testObj.title || testObj.name || "Untitled Test",
-            date,
-            marks,
-            rawTest: testObj,
-            isOver: testObj.isOver || false
-          };
-        });
-
-        setUserTests(mapped);
-      } catch (err) {
-        console.error("Failed to fetch user tests (/api/users/me/tests):", err);
+useEffect(() => {
+  const fetchUserTests = async () => {
+    setLoadingUserTests(true);
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
         setUserTests([]);
-      } finally {
         setLoadingUserTests(false);
+        return;
       }
-    };
 
-    fetchUserTests();
-  }, []);
+      const res = await axios.get(`${API_BASE}/api/users/me/tests`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const results = (res && res.data && (res.data.results || [])) || [];
+      // console.log(results);
+      
+      // Helper function to check if test is over
+      const checkIfTestIsOver = (testObj) => {
+        // If backend already says it's over, trust that
+        if (testObj.isOver) return true;
+        
+        // Check based on date and time
+        if (testObj.endDate && testObj.endTime) {
+          try {
+            // Extract just the date part (YYYY-MM-DD)
+            const datePart = testObj.endDate.split('T')[0];
+            // Combine with time (HH:mm format)
+            const endDateTime = new Date(`${datePart}T${testObj.endTime}:00`);
+            const now = new Date();
+            
+            // console.log('End DateTime:', endDateTime);
+            // console.log('Current Time:', now);
+            // console.log('Is Over:', now > endDateTime);
+            
+            return now > endDateTime;
+          } catch (e) {
+            console.error('Error parsing test end time:', e);
+            return testObj.isOver || false;
+          }
+        } else if (testObj.endDate) {
+          // If only endDate is available, check if that day has passed
+          const endDate = new Date(testObj.endDate);
+          endDate.setHours(23, 59, 59, 999);
+          return new Date() > endDate;
+        }
+        
+        // If no end date/time info, fall back to backend value
+        return testObj.isOver || false;
+      };
+
+      const mapped = results.map((entry) => {
+        const testObj = entry.test || {};
+        const marks = typeof entry.marks === "number" ? entry.marks : null;
+
+        const date = formatDateForCard(
+          testObj.startDate || testObj.startDateStr || testObj.endDate
+        );
+
+        const isOver = checkIfTestIsOver(testObj);
+
+        return {
+          id: testObj._id || testObj.id || "",
+          title: testObj.title || testObj.name || "Untitled Test",
+          date,
+          marks,
+          rawTest: testObj,
+          test: testObj,
+          answerDriveLink: testObj.answerDriveLink,
+          isOver: isOver,
+        };
+      });
+
+      setUserTests(mapped);
+    } catch (err) {
+      console.error("Failed to fetch user tests (/api/users/me/tests):", err);
+      setUserTests([]);
+    } finally {
+      setLoadingUserTests(false);
+    }
+  };
+
+  fetchUserTests();
+}, []);
 
   const currentUserId = localStorage.getItem("user")
     ? JSON.parse(localStorage.getItem("user"))._id
     : null;
-    
 
   return (
     <div className="min-h-screen font-kodchasan pb-8">
@@ -364,115 +425,163 @@ const AptitudeTestPage = () => {
 
           {/* Left Section - Shows second on mobile */}
           <div className="w-full lg:w-3/5 lg:order-1">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
-              <h2 className="text-xl sm:text-2xl font-bold text-primary mb-4">Upcoming Tests</h2>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.2 }}
+            >
+              <h2 className="text-xl sm:text-2xl font-bold text-primary mb-4">
+                Upcoming Tests
+              </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {loadingUpcoming ? (
-                  <div className="col-span-full text-center text-primary/70">Loading upcoming tests...</div>
+                  <div className="col-span-full text-center text-primary/70">
+                    Loading upcoming tests...
+                  </div>
                 ) : upcomingTests.length === 0 ? (
-                  <div className="col-span-full text-center text-primary/70">No upcoming tests.</div>
+                  <div className="col-span-full text-center text-primary/70">
+                    No upcoming tests.
+                  </div>
                 ) : (
-                  upcomingTests.map((test) => <TestCard key={test.id} test={test} />)
+                  upcomingTests.map((test) => (
+                    <TestCard key={test.id} test={test} />
+                  ))
                 )}
               </div>
 
               {/* NEW: My Test Attempts (data from /api/users/me/tests) */}
-              <h2 className="text-xl sm:text-2xl font-bold text-primary mb-4 mt-8">My Test Attempts</h2>
+              <h2 className="text-xl sm:text-2xl font-bold text-primary mb-4 mt-8">
+                My Test Attempts
+              </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {loadingUserTests ? (
-                  <div className="col-span-full text-center text-primary/70">Loading your test attempts...</div>
+                  <div className="col-span-full text-center text-primary/70">
+                    Loading your test attempts...
+                  </div>
                 ) : userTests.length === 0 ? (
-                  <div className="col-span-full text-center text-primary/70">You have not submitted any tests yet.</div>
+                  <div className="col-span-full text-center text-primary/70">
+                    You have not submitted any tests yet.
+                  </div>
                 ) : (
                   userTests.map((ut) => (
-  <div
-    key={(ut.test && ut.test._id) || ut.id || ut.title}
-    className="bg-white rounded-xl shadow-md p-4 border border-gray-100"
-  >
-    <div className="flex items-start justify-between mb-3">
-      <div>
-        <h3 className="text-base font-bold text-primary">
-          {(ut.test && ut.test.title) || ut.title}
-        </h3>
-        <p className="text-xs text-gray-500 mt-1">
-          {/* show test id / receipt id */}
-          <span className="mr-2">Receipt ID:</span>
-          <span className="font-mono text-xs text-gray-700">
-            {(ut.test && ut.test._id) || ut.id || '—'}
-          </span>
-        </p>
-      </div>
+                    <div
+                      key={(ut.test && ut.test._id) || ut.id || ut.title}
+                      className="bg-white rounded-xl shadow-md p-4 border border-gray-100"
+                    >
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h3 className="text-base font-bold text-primary">
+                            {(ut.test && ut.test.title) || ut.title}
+                          </h3>
+                          <p className="text-xs text-gray-500 mt-1">
+                            {/* show test id / receipt id */}
+                            <span className="mr-2">Receipt ID:</span>
+                            <span className="font-mono text-xs text-gray-700">
+                              {(ut.test && ut.test._id) || ut.id || "—"}
+                            </span>
+                          </p>
+                        </div>
 
-      <div className="text-right">
-        <p className="text-sm font-semibold text-primary">
-          {typeof (ut.marks ?? ut.marks) === 'number' ? `${ut.marks ?? ut.marks} marks` : '—'}
-        </p>
-        <p className="text-xs text-gray-500">Submitted</p>
-      </div>
-    </div>
+                        <div className="text-right">
+                          <p className="text-sm font-semibold text-primary">
+                            {typeof (ut.marks ?? ut.marks) === "number"
+                              ? `${ut.marks ?? ut.marks} marks`
+                              : "—"}
+                          </p>
+                          <p className="text-xs text-gray-500">Submitted</p>
+                        </div>
+                      </div>
 
+                      {/* Receipt body */}
+                      <div className="grid grid-cols-2 gap-3 text-sm text-gray-700 mb-4">
+                        <div>
+                          <p className="text-xs text-gray-500">Test Date</p>
+                          <p className="font-medium">
+                            {(ut.test && ut.test.startDate) || ut.date
+                              ? new Date(
+                                  (ut.test && ut.test.startDate) || ut.date
+                                ).toLocaleDateString("en-GB", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "—"}
+                          </p>
+                        </div>
 
-    {/* Receipt body */}
-    <div className="grid grid-cols-2 gap-3 text-sm text-gray-700 mb-4">
-      <div>
-        <p className="text-xs text-gray-500">Test Date</p>
-        <p className="font-medium">
-          {((ut.test && ut.test.startDate) || ut.date) ? (
-            new Date((ut.test && ut.test.startDate) || ut.date).toLocaleDateString('en-GB', {
-              day: '2-digit', month: 'short', year: 'numeric'
-            })
-          ) : '—'}
-        </p>
-      </div>
+                        <div>
+                          <p className="text-xs text-gray-500">Syllabus</p>
+                          <p className="font-medium">
+                            <div className="flex flex-wrap gap-2 mt-1">
+                              {(
+                                (ut.test && ut.test.syllabusTags) ||
+                                (ut.rawTest && ut.rawTest.syllabusTags) ||
+                                ut.syllabus ||
+                                []
+                              )
+                                .slice(0, 6)
+                                .map((tag, i) => (
+                                  <span
+                                    key={i}
+                                    className="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs"
+                                  >
+                                    {typeof tag === "string"
+                                      ? tag
+                                      : tag.topic || String(tag)}
+                                  </span>
+                                ))}
+                              {!(
+                                (ut.test && ut.test.syllabusTags) ||
+                                ut.syllabus ||
+                                (ut.rawTest && ut.rawTest.syllabusTags)
+                              ) && (
+                                <span className="text-xs text-gray-400">
+                                  No syllabus available
+                                </span>
+                              )}
+                            </div>
+                          </p>
+                        </div>
+                      </div>
 
-      <div>
-        <p className="text-xs text-gray-500">Syllabus</p>
-        <p className="font-medium">
-          <div className="flex flex-wrap gap-2 mt-1">
-          {((ut.test && ut.test.syllabusTags) || (ut.rawTest && ut.rawTest.syllabusTags) || ut.syllabus || [])
-            .slice(0, 6)
-            .map((tag, i) => (
-              <span key={i} className="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs">
-                {typeof tag === 'string' ? tag : (tag.topic || String(tag))}
-              </span>
-            ))
-          }
-          {(!((ut.test && ut.test.syllabusTags) || ut.syllabus || (ut.rawTest && ut.rawTest.syllabusTags)) ) && (
-            <span className="text-xs text-gray-400">No syllabus available</span>
-          )}
-        </div>
-        </p>
-      </div>
-    </div>
+                      {/* Actions */}
+                      <div className="flex items-center gap-3">
+                        {/* View Answers button (opens answerDriveLink) */}
+                        <button
+                          onClick={() => {
+                            console.log("Tickk", ut);
+                            if (!ut.isOver) {
+                              alert(
+                                "Test is still ongoing. Answers will be available after the test is over."
+                              );
+                              return;
+                            }
+                            const link =
+                              (ut.test && ut.test.answerDriveLink) ||
+                              (ut.rawTest && ut.rawTest.answerDriveLink) ||
+                              ut.answerDriveLink;
+                            if (link) window.open(link, "_blank", "noopener");
+                          }}
+                          disabled={
+                            !(
+                              (ut.test && ut.test.answerDriveLink) ||
+                              (ut.rawTest && ut.rawTest.answerDriveLink) ||
+                              ut.answerDriveLink
+                            )
+                          }
+                          className={`flex-1 text-sm font-semibold px-4 py-2 rounded-lg transition ${
+                            (ut.test && ut.test.answerDriveLink) ||
+                            (ut.rawTest && ut.rawTest.answerDriveLink) ||
+                            ut.answerDriveLink
+                              ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                              : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                          }`}
+                        >
+                          View Answers
+                        </button>
 
-    {/* Actions */}
-    <div className="flex items-center gap-3">
-      {/* View Answers button (opens answerDriveLink) */}
-      <button
-        onClick={() => {
-          console.log("Tickk", ut);
-          if(!ut.isOver){
-            alert("Test is still ongoing. Answers will be available after the test is over.");
-            return;
-          }
-          const link =
-            (ut.test && ut.test.answerDriveLink) ||
-            (ut.rawTest && ut.rawTest.answerDriveLink) ||
-            ut.answerDriveLink;
-          if (link) window.open(link, '_blank', 'noopener');
-        }}
-        disabled={!((ut.test && ut.test.answerDriveLink) || (ut.rawTest && ut.rawTest.answerDriveLink) || ut.answerDriveLink)}
-        className={`flex-1 text-sm font-semibold px-4 py-2 rounded-lg transition ${
-          ((ut.test && ut.test.answerDriveLink) || (ut.rawTest && ut.rawTest.answerDriveLink) || ut.answerDriveLink)
-            ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-            : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-        }`}
-      >
-        View Answers
-      </button>
-
-      {/* Small receipt download — builds a simple text receipt & triggers download */}
-      {/* <button
+                        {/* Small receipt download — builds a simple text receipt & triggers download */}
+                        {/* <button
         onClick={() => {
           // create simple receipt content
           const testObj = ut.test || ut.rawTest || {};
@@ -503,30 +612,32 @@ const AptitudeTestPage = () => {
         Download Receipt
       </button> */}
 
-      <button
-  onClick={() => {
-    const testObj = ut.test || ut.rawTest || {};
-    const username = JSON.parse(localStorage.getItem("user") || "{}")?.name;
+                        <button
+                          onClick={() => {
+                            const testObj = ut.test || ut.rawTest || {};
+                            const username = JSON.parse(
+                              localStorage.getItem("user") || "{}"
+                            )?.name;
 
-    generateReceiptPDF({
-      title: testObj.title || ut.title,
-      testId: testObj._id || ut.id,
-      date: testObj.startDate
-        ? new Date(testObj.startDate).toLocaleDateString("en-GB")
-        : ut.date,
-      marks: ut.marks ?? "—",
-      username,
-    });
-  }}
-  className="px-3 py-2 border border-gray-200 rounded-lg text-sm hover:bg-gray-50"
->
-  Download Receipt
-</button>
-
-    </div>
-  </div>
-))
-
+                            generateReceiptPDF({
+                              title: testObj.title || ut.title,
+                              testId: testObj._id || ut.id,
+                              date: testObj.startDate
+                                ? new Date(
+                                    testObj.startDate
+                                  ).toLocaleDateString("en-GB")
+                                : ut.date,
+                              marks: ut.marks ?? "—",
+                              username,
+                            });
+                          }}
+                          className="px-3 py-2 border border-gray-200 rounded-lg text-sm hover:bg-gray-50"
+                        >
+                          Download Receipt
+                        </button>
+                      </div>
+                    </div>
+                  ))
                 )}
               </div>
             </motion.div>

@@ -11,6 +11,7 @@ import {
   BookOpen,
   ExternalLink,
   Copy,
+  Download,
 } from "lucide-react";
 import axios from "axios";
 
@@ -32,7 +33,6 @@ const API_BASE =
   "";
 
 const LeftTest = ({ activeTest, pastTest }) => {
-  console.log(activeTest, pastTest);
   const [scheduledTests, setScheduledTests] = useState([]);
   const [pastTests, setPastTests] = useState([]);
 
@@ -41,10 +41,10 @@ const LeftTest = ({ activeTest, pastTest }) => {
   const [showSyllabusModal, setShowSyllabusModal] = useState(false);
   const [showAddQModal, setShowAddQModal] = useState(false);
   const [showAnswerModal, setShowAnswerModal] = useState(false);
-
+  const [students, setStudents] = useState([]);
   const [selectedTest, setSelectedTest] = useState(null);
   const [selectedPastTest, setSelectedPastTest] = useState(null);
-
+  const [loadingStudents, setLoadingStudents] = useState(true);
   // Create form states (match API payload)
   const [newTest, setNewTest] = useState({
     title: "",
@@ -421,6 +421,94 @@ const LeftTest = ({ activeTest, pastTest }) => {
     }
   };
 
+  useEffect(() => {
+    const fetchStudents = async () => {
+      try {
+        const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+        if (!storedUser?.branch) {
+          setLoadingStudents(false);
+          return;
+        }
+
+        const res = await axios.get(
+          `${API_BASE}/api/users/rankings/branch/${storedUser.branch}`
+        );
+        console.log(res);
+        if (res && res.data && res.data.results) {
+          const apiStudents = res.data.results.map((stu) => ({
+            id: String(stu._id),
+            name: stu.name,
+            enrollmentNumber: stu.enrollmentNumber,
+            email: stu.email,
+            branch: stu.branch,
+            rank: stu.rank,
+            linkedin: stu.linkedin || "#",
+            testsGiven: stu.testsGiven || [], // ADD THIS
+          }));
+
+          setStudents(apiStudents);
+        } else {
+          setStudents([]);
+        }
+      } catch (err) {
+        console.error("Failed to fetch students:", err);
+        setStudents([]);
+      } finally {
+        setLoadingStudents(false);
+      }
+    };
+
+    fetchStudents();
+  }, []);
+
+  const downloadTestCSV = (students, testId, testName) => {
+    const header = [
+      "Name",
+      "Enrollment Number",
+      "Email",
+      "Branch",
+      "Rank",
+      "Marks",
+    ];
+
+    // Filter ONLY students with marks > 0
+    const filteredStudents = students.filter((stu) => {
+      const t = stu.testsGiven.find((test) => test.test === testId);
+      return t && t.marks > 0; // keep only valid marks
+    });
+
+    if (filteredStudents.length === 0) {
+      alert("No valid data available for this test.");
+      return;
+    }
+
+    const rows = filteredStudents.map((stu) => {
+      const testRecord = stu.testsGiven.find((t) => t.test === testId);
+
+      return [
+        stu.name,
+        `="${stu.enrollmentNumber}"`, // keep leading zeros safe
+        stu.email,
+        stu.branch,
+        stu.rank,
+        testRecord.marks,
+      ];
+    });
+
+    const csv =
+      "data:text/csv;charset=utf-8," +
+      [header, ...rows].map((r) => r.join(",")).join("\n");
+
+    const encodedUri = encodeURI(csv);
+
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `${testName}_results.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="min-h-screen border-2 border-secondary rounded-xl p-4 md:p-8">
       <div className="max-w-7xl mx-auto">
@@ -530,21 +618,43 @@ const LeftTest = ({ activeTest, pastTest }) => {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
+                  {/* View Syllabus */}
                   <button
                     onClick={() => handleViewSyllabus(test)}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-background px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300"
+                    className="flex items-center justify-center gap-1.5 
+               bg-blue-600 hover:bg-blue-700 
+               text-background px-3 py-1.5 rounded-lg 
+               text-xs font-medium transition-all duration-300"
                   >
-                    <Eye size={16} className="inline-block mr-2" />
-                    View Syllabus
+                    <Eye size={14} />
+                    <span>View Syllabus</span>
                   </button>
 
+                  {/* View Answers */}
                   <button
                     onClick={() => handleViewAnswers(test)}
-                    className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-background px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300"
+                    className="flex items-center justify-center gap-1.5
+               bg-indigo-600 hover:bg-indigo-700 
+               text-background px-3 py-1.5 rounded-lg 
+               text-xs font-medium transition-all duration-300"
                   >
-                    <ExternalLink size={16} className="inline-block mr-2" />
-                    View Answers
+                    <ExternalLink size={14} />
+                    <span>View Answers</span>
+                  </button>
+
+                  {/* Download CSV */}
+                  <button
+                    onClick={() =>
+                      downloadTestCSV(students, test.id, test.name)
+                    }
+                    className="flex items-center justify-center gap-1.5
+               bg-green-600 hover:bg-green-700 
+               text-background px-3 py-1.5 rounded-lg 
+               text-xs font-medium transition-all duration-300"
+                  >
+                    <Download size={14} />
+                    <span>Download CSV</span>
                   </button>
                 </div>
 
@@ -733,7 +843,6 @@ const LeftTest = ({ activeTest, pastTest }) => {
         )}
       </AnimatePresence>
 
-     
       {/* View Syllabus Modal */}
       <AnimatePresence>
         {showSyllabusModal && selectedTest && (
@@ -752,12 +861,14 @@ const LeftTest = ({ activeTest, pastTest }) => {
               className="bg-slate-800 rounded-2xl p-6 md:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
             >
               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-2xl font-bold text-background">Test Details</h3>
+                <h3 className="text-2xl font-bold text-background">
+                  Test Details
+                </h3>
                 <button
                   onClick={() => setShowSyllabusModal(false)}
                   className="text-background-400 hover:text-background transition-colors"
                 >
-                  <X size={24} color='white'/>
+                  <X size={24} color="white" />
                 </button>
               </div>
 
@@ -778,13 +889,18 @@ const LeftTest = ({ activeTest, pastTest }) => {
                 </div>
                 <div>
                   <p className="text-sm text-background-400">Duration</p>
-                  <p className="text-lg font-semibold">{selectedTest.qPerTime}</p>
+                  <p className="text-lg font-semibold">
+                    {selectedTest.qPerTime}
+                  </p>
                 </div>
                 <div>
                   <p className="text-sm text-background-400 mb-2">Syllabus</p>
                   <div className="flex flex-wrap gap-2">
                     {(selectedTest.syllabus || []).map((tag, idx) => (
-                      <span key={idx} className="bg-purple-600 px-3 py-1 rounded-full text-sm">
+                      <span
+                        key={idx}
+                        className="bg-purple-600 px-3 py-1 rounded-full text-sm"
+                      >
                         {tag}
                       </span>
                     ))}
@@ -815,18 +931,27 @@ const LeftTest = ({ activeTest, pastTest }) => {
             >
               <div className="flex justify-between items-center mb-6">
                 <div>
-                  <h3 className="text-2xl font-bold text-background">Add Questions (JSON)</h3>
-                  <p className="text-sm text-background mt-1">{selectedTest.name} - {selectedTest.title}</p>
+                  <h3 className="text-2xl font-bold text-background">
+                    Add Questions (JSON)
+                  </h3>
+                  <p className="text-sm text-background mt-1">
+                    {selectedTest.name} - {selectedTest.title}
+                  </p>
                 </div>
-                <button onClick={() => setShowAddQModal(false)} className="text-background hover:text-background transition-colors">
+                <button
+                  onClick={() => setShowAddQModal(false)}
+                  className="text-background hover:text-background transition-colors"
+                >
                   <X size={24} />
                 </button>
               </div>
 
               <div className="space-y-4">
-                <p className="text-sm text-background-400">Paste a JSON array of questions. Example:</p>
+                <p className="text-sm text-background-400">
+                  Paste a JSON array of questions. Example:
+                </p>
                 <pre className="text-xs bg-slate-700 p-3 rounded text-background overflow-auto">
-{`[
+                  {`[
   {
     "question": "What is 2+2?",
     "options": ["2","3","4","5"],
@@ -854,7 +979,7 @@ const LeftTest = ({ activeTest, pastTest }) => {
                     disabled={addingQuestions}
                     className="flex-1 bg-green-600 hover:bg-green-700 text-background px-6 py-3 rounded-lg font-medium transition-all duration-300"
                   >
-                    {addingQuestions ? 'Adding...' : 'Submit Questions'}
+                    {addingQuestions ? "Adding..." : "Submit Questions"}
                   </button>
                   <button
                     onClick={() => setShowAddQModal(false)}
@@ -887,15 +1012,22 @@ const LeftTest = ({ activeTest, pastTest }) => {
               className="bg-slate-800 rounded-2xl p-6 md:p-8 max-w-md w-full shadow-2xl"
             >
               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-2xl font-bold text-background">Answer Drive Link</h3>
-                <button onClick={() => setShowAnswerModal(false)} className="text-background hover:text-secondary transition-colors">
+                <h3 className="text-2xl font-bold text-background">
+                  Answer Drive Link
+                </h3>
+                <button
+                  onClick={() => setShowAnswerModal(false)}
+                  className="text-background hover:text-secondary transition-colors"
+                >
                   <X size={24} />
                 </button>
               </div>
 
               <div>
                 <p className="text-sm text-background-400 mb-2">Test</p>
-                <p className="text-lg font-semibold mb-4">{selectedPastTest.name}</p>
+                <p className="text-lg font-semibold mb-4">
+                  {selectedPastTest.name}
+                </p>
 
                 {selectedPastTest.answerDriveLink ? (
                   <>
@@ -910,22 +1042,32 @@ const LeftTest = ({ activeTest, pastTest }) => {
 
                     <div className="flex gap-3">
                       <button
-                        onClick={() => window.open(selectedPastTest.answerDriveLink, '_blank', 'noopener')}
+                        onClick={() =>
+                          window.open(
+                            selectedPastTest.answerDriveLink,
+                            "_blank",
+                            "noopener"
+                          )
+                        }
                         className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-background px-4 py-2 rounded-lg text-sm font-medium transition-all"
                       >
                         Open Link
                       </button>
                       <button
-                        onClick={() => handleCopyLink(selectedPastTest.answerDriveLink)}
+                        onClick={() =>
+                          handleCopyLink(selectedPastTest.answerDriveLink)
+                        }
                         className="flex-1 bg-gray-700 hover:bg-gray-600 text-background px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2"
                       >
                         <Copy size={16} />
-                        {copied ? 'Copied' : 'Copy Link'}
+                        {copied ? "Copied" : "Copy Link"}
                       </button>
                     </div>
                   </>
                 ) : (
-                  <p className="text-sm text-primary/70">No answerDriveLink provided for this test.</p>
+                  <p className="text-sm text-primary/70">
+                    No answerDriveLink provided for this test.
+                  </p>
                 )}
               </div>
             </motion.div>

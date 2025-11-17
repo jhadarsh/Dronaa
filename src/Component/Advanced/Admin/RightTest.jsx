@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Calendar, AlertTriangle, Ban, X, Mail } from "lucide-react";
+import { Calendar, AlertTriangle, Ban, X, Mail ,Download  } from "lucide-react";
 import axios from "axios";
 
 const API_BASE =
@@ -14,7 +14,7 @@ const API_BASE =
 const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
 
 export const RightTest = () => {
-  // Absentees (unchanged logic)
+  // Absentees (unchanged logic) 
   const [absentees, setAbsentees] = useState([]);
 
   // Defaulters (was mock; now will be populated from API)
@@ -47,6 +47,7 @@ export const RightTest = () => {
     if (testsMissed >= 5) return "border-l-orange-500";
     return "border-l-accent1";
   };
+
 
   const getRankColor = (index) => {
     if (index < 3) return "bg-secondary";
@@ -112,7 +113,7 @@ export const RightTest = () => {
           if (latestTest) {
             setTests([latestTest]); // keep as array
             setSelectedTest(latestTest);
-
+             
             // format students -> absentees UI shape:
             const formattedAbsentees = students.map((stu, idx) => ({
               id: String(stu._id || stu.id || idx),
@@ -299,6 +300,37 @@ export const RightTest = () => {
     fetchDefaultersForTest(tid);
   };
 
+const downloadCSV = (data, filename) => {
+  if (!data || data.length === 0) return;
+
+  const header = ["Name", "Enrollment Number", "Email"];
+
+  const rows = data.map(s => {
+    const cleanRank = s.rank.replace(/^#/, ""); // remove only #
+
+    return [
+      s.name,
+      `="${cleanRank}"`,  // keep leading zeros EXACT
+      s.email,
+    ];
+  });
+
+  const csvContent =
+    "data:text/csv;charset=utf-8," +
+    [header, ...rows].map(e => e.join(",")).join("\n");
+
+  const encodedUri = encodeURI(csvContent);
+
+  const link = document.createElement("a");
+  link.setAttribute("href", encodedUri);
+  link.setAttribute("download", filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
+
+
   return (
     <div className="relative min-h-400 bg-transparent p-2 sm:p-3 md:p-4 flex flex-col border-2 border-accent2 rounded-xl -mt-[5px]">
       <div className="flex-1 flex flex-col space-y-3 sm:space-y-4 overflow-y-auto pb-4">
@@ -309,56 +341,71 @@ export const RightTest = () => {
           animate={{ opacity: 1, y: 0 }}
           className="flex-1 bg-transparent  rounded-lg sm:rounded-xl p-2 sm:p-3 border border-accent1/30 flex flex-col min-h-0"
         >
-          <div className="flex justify-between items-center mb-2 flex-shrink-0 relative">
-            <h2 className="text-xs sm:text-sm md:text-base font-bold text-primary flex items-center">
-              <AlertTriangle size={14} className="mr-1 text-secondary sm:w-4 sm:h-4" />
-              Absentee List
-            </h2>
+         <div className="flex justify-between items-center mb-2 flex-shrink-0 relative">
+  <h2 className="text-xs sm:text-sm md:text-base font-bold text-primary flex items-center">
+    <AlertTriangle size={14} className="mr-1 text-secondary sm:w-4 sm:h-4" />
+    Absentee List
+  </h2>
 
-            {/* Calendar selector (replaces previous mail icon as requested) */}
-            <div className="relative">
+  <div className="flex items-center gap-2">
+    {/* Download Button */}
+    <button
+      onClick={() => downloadCSV(absentees, "absentees.csv")}
+      className="bg-green-600 hover:bg-green-700 text-white p-1.5 sm:p-2 rounded-lg flex items-center justify-center transition-all"
+      title="Download Absentee CSV"
+    >
+      <Download size={14} className="sm:w-4 sm:h-4" />
+    </button>
+
+    {/* Calendar Selector */}
+    <div className="relative">
+      <button
+        onClick={() => setShowTestDropdown(!showTestDropdown)}
+        className="bg-accent1 hover:bg-accent1/80 text-primary p-1.5 sm:p-2 rounded-lg flex items-center transition-all duration-300"
+        title="Select test date"
+      >
+        <Calendar size={14} className="sm:w-4 sm:h-4" />
+      </button>
+
+      {showTestDropdown && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          className="absolute right-0 mt-2 bg-white shadow-lg rounded-md border border-accent1 z-50 w-48 max-h-56 overflow-y-auto"
+        >
+          {loading && (
+            <p className="text-center text-xs text-gray-500 p-2">Loading...</p>
+          )}
+
+          {!loading && tests.length === 0 && (
+            <p className="text-center text-xs text-gray-500 p-2">No tests found</p>
+          )}
+
+          {!loading &&
+            tests.map((test) => (
               <button
-                onClick={() => setShowTestDropdown(!showTestDropdown)}
-                className="bg-accent1 hover:bg-accent1/80 text-primary p-1 sm:p-1.5 rounded transition-all duration-300 flex items-center"
-                title="Select test date"
+                key={test._id || test.id}
+                onClick={() => handleSelectTest(test)}
+                className={`block w-full text-left text-xs px-3 py-2 hover:bg-accent2/20 ${
+                  selectedTest &&
+                  (selectedTest._id || selectedTest.id) === (test._id || test.id)
+                    ? "bg-accent1/30 font-semibold"
+                    : ""
+                }`}
               >
-                <Calendar size={14} className="sm:w-3.5 sm:h-3.5" />
+                {test.title || "Untitled Test"} —{" "}
+                {test.startDate
+                  ? new Date(test.startDate).toLocaleDateString()
+                  : "—"}
               </button>
+            ))}
+        </motion.div>
+      )}
+    </div>
+  </div>
+</div>
 
-              {showTestDropdown && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  className="absolute right-0 mt-2 bg-white shadow-lg rounded-md border border-accent1 z-50 w-48 max-h-56 overflow-y-auto"
-                >
-                  {loading && (
-                    <p className="text-center text-xs text-gray-500 p-2">Loading...</p>
-                  )}
-
-                  {!loading && tests.length === 0 && (
-                    <p className="text-center text-xs text-gray-500 p-2">No tests found</p>
-                  )}
-
-                  {!loading &&
-                    tests.map((test) => (
-                      <button
-                        key={test._id || test.id}
-                        onClick={() => handleSelectTest(test)}
-                        className={`block w-full text-left text-xs px-3 py-2 hover:bg-accent2/20 ${
-                          selectedTest && (selectedTest._id || selectedTest.id) === (test._id || test.id)
-                            ? "bg-accent1/30 font-semibold"
-                            : ""
-                        }`}
-                      >
-                        {test.title || "Untitled Test"} —{" "}
-                        {test.startDate ? new Date(test.startDate).toLocaleDateString() : "—"}
-                      </button>
-                    ))}
-                </motion.div>
-              )}
-            </div>
-          </div>
 
           <div className="flex-1 overflow-y-auto space-y-1 pr-1 min-h-0 max-h-60">
             {loading && (
@@ -419,59 +466,78 @@ export const RightTest = () => {
           transition={{ delay: 0.1 }}
           className="flex-1 bg-transparent backdrop-blur-sm rounded-lg sm:rounded-xl p-2 sm:p-3 border border-secondary/30 flex flex-col min-h-0"
         >
-          <div className="flex justify-between items-center mb-2 flex-shrink-0">
-            <h2 className="text-xs sm:text-sm md:text-base font-bold text-primary flex items-center">
-              <Ban size={14} className="mr-1 text-secondary sm:w-4 sm:h-4" />
-              Defaulters List
-            </h2>
+         <div className="flex justify-between items-center mb-2 flex-shrink-0">
+  <h2 className="text-xs sm:text-sm md:text-base font-bold text-primary flex items-center">
+    <Ban size={14} className="mr-1 text-secondary sm:w-4 sm:h-4" />
+    Defaulters List
+  </h2>
 
-            {/* Calendar selector for defaulters */}
-            <div className="relative">
+  <div className="flex items-center gap-2">
+    {/* Download Button */}
+    <button
+      onClick={() => downloadCSV(defaulters, "defaulters.csv")}
+      className="bg-green-600 hover:bg-green-700 text-white p-1.5 sm:p-2 rounded-lg flex items-center justify-center transition-all"
+      title="Download Defaulters CSV"
+    >
+      <Download size={14} className="sm:w-4 sm:h-4" />
+    </button>
+
+    {/* Calendar Selector */}
+    <div className="relative">
+      <button
+        onClick={() => setShowDefDropdown(!showDefDropdown)}
+        className="bg-accent1 hover:bg-accent1/80 text-white p-1.5 sm:p-2 rounded-lg flex items-center transition-all duration-300"
+        title="Select test date for defaulters"
+      >
+        <Calendar size={12} className="sm:w-4 sm:h-4" />
+      </button>
+
+      {showDefDropdown && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          className="absolute right-0 mt-2 bg-white shadow-lg rounded-md border border-accent1 z-50 w-72 max-h-56 overflow-y-auto"
+        >
+          {loading && (
+            <p className="text-center text-xs text-gray-500 p-2">Loading...</p>
+          )}
+
+          {!loading && defTests.length === 0 && (
+            <p className="text-center text-xs text-gray-500 p-2">
+              No tests found
+            </p>
+          )}
+
+          {!loading &&
+            defTests.map((test) => (
               <button
-                onClick={() => setShowDefDropdown(!showDefDropdown)}
-                className="bg-accent1 hover:bg-accent1/80 text-white p-1 sm:p-1.5 rounded transition-all duration-300 flex items-center"
-                title="Select test date for defaulters"
+                key={test._id || test.id}
+                onClick={() => handleSelectDefTest(test)}
+                className={`block w-full text-left text-xs px-3 py-2 hover:bg-accent2/20 ${
+                  selectedDefTest &&
+                  (selectedDefTest._id || selectedDefTest.id) ===
+                    (test._id || test.id)
+                    ? "bg-accent1/30 font-semibold"
+                    : ""
+                }`}
               >
-                <Calendar size={12} className="sm:w-3.5 sm:h-3.5" />
+                <div className="flex justify-between items-center">
+                  <span>{test.title || "Untitled Test"}</span>
+                  <span className="text-[11px] text-gray-500">
+                    {test.startDate
+                      ? new Date(test.startDate).toLocaleDateString()
+                      : "—"}
+                  </span>
+                </div>
               </button>
+            ))}
+        </motion.div>
+      )}
+    </div>
+  </div>
+</div>
 
-              {showDefDropdown && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  className="absolute right-0 mt-2 bg-white shadow-lg rounded-md border border-accent1 z-50 w-72 max-h-56 overflow-y-auto"
-                >
-                  {loading && (
-                    <p className="text-center text-xs text-gray-500 p-2">Loading...</p>
-                  )}
-
-                  {!loading && defTests.length === 0 && (
-                    <p className="text-center text-xs text-gray-500 p-2">No tests found</p>
-                  )}
-
-                  {!loading && defTests.map((test) => (
-                    <button
-                      key={test._id || test.id}
-                      onClick={() => handleSelectDefTest(test)}
-                      className={`block w-full text-left text-xs px-3 py-2 hover:bg-accent2/20 ${
-                        selectedDefTest && (selectedDefTest._id || selectedDefTest.id) === (test._id || test.id)
-                          ? "bg-accent1/30 font-semibold"
-                          : ""
-                      }`}
-                    >
-                      <div className="flex justify-between items-center">
-                        <span>{test.title || "Untitled Test"}</span>
-                        <span className="text-[11px] text-gray-500">
-                          {test.startDate ? new Date(test.startDate).toLocaleDateString() : "—"}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </div>
-          </div>
 
           <div className="flex-1 overflow-y-auto space-y-1 pr-1 min-h-0">
             {loading && (
@@ -519,8 +585,13 @@ export const RightTest = () => {
         </motion.div>
       </div>
 
-      {/* Email Modal (unchanged) */}
-      <AnimatePresence>
+     
+    </div>
+  );
+};
+
+  {/* Email Modal (unchanged) */}
+      {/* <AnimatePresence>
         {showEmailModal && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -586,7 +657,4 @@ export const RightTest = () => {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
-    </div>
-  );
-};
+      </AnimatePresence> */}

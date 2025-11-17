@@ -5,12 +5,12 @@ import { Linkedin, TrendingUp } from 'lucide-react';
 // Rank List Component
 export const RankList = ({ students, currentUserId, loading }) => {
   const [displayStudents, setDisplayStudents] = useState([]);
-  console.log(students); 
+  // console.log(students); 
 
   useEffect(() => {
     if (students && students.length > 0) {
       setDisplayStudents(students);
-      console.log("Students updated:", students);
+      // console.log("Students updated:", students);
     }
   }, [students]);
   const getCohort = (percentile) => {

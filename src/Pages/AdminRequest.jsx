@@ -134,29 +134,27 @@ export default function AdminSignupRequests() {
   };
 
   return (
-    <div className="w-full lg:mb:24 max-w-6xl mx-auto p-4 md:p-6">
+ <div className="w-full lg:mb-24 max-w-6xl mx-auto p-4 md:p-6">
+
+      {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Signup Requests</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {adminBranch ? (
-              <>
-                Reviewing for branch <span className="font-medium">{adminBranch}</span>
-              </>
+              <>Reviewing for branch <span className="font-medium">{adminBranch}</span></>
             ) : (
               <>Requests visible are filtered by your branch.</>
             )}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={fetchRequests}
-            className="px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-sm"
-          >
-            Refresh
-          </button>
-        </div>
+        <button
+          onClick={fetchRequests}
+          className="px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-sm"
+        >
+          Refresh
+        </button>
       </div>
 
       {/* Tabs */}
@@ -199,9 +197,7 @@ export default function AdminSignupRequests() {
           className={`mt-4 rounded-xl px-4 py-3 text-sm border ${
             banner.type === "success"
               ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : banner.type === "error"
-              ? "bg-rose-50 text-rose-800 border-rose-200"
-              : "bg-gray-50 text-gray-700 border-gray-200"
+              : "bg-rose-50 text-rose-800 border-rose-200"
           }`}
         >
           {banner.message}
@@ -210,82 +206,84 @@ export default function AdminSignupRequests() {
 
       {/* Error */}
       {error && (
-        <div className="mt-4 rounded-xl px-4 py-3 text-sm border bg-rose-50 text-rose-800 border-rose-200">
+        <div className="mt-4 rounded-xl px-4 py-3 text-sm bg-rose-50 text-rose-800 border border-rose-200">
           {error}
         </div>
       )}
 
-      {/* Table/Card list */}
-      <div className="mt-4">
-        <div className="hidden md:grid grid-cols-12 gap-2 px-2 py-2 text-xs font-medium text-gray-500">
-          <div className="col-span-4">Applicant</div>
-          <div className="col-span-2">Enrollment</div>
-          <div className="col-span-2">Branch</div>
-          <div className="col-span-2">Status</div>
-          <div className="col-span-2 text-right">Actions</div>
-        </div>
+      {/* Requests List */}
+     <div className="mt-4  ">
 
-        <div className="divide-y rounded-2xl border border-gray-200 bg-white">
-          {loading ? (
-            <div className="p-6 text-sm text-gray-500">Loading…</div>
-          ) : pageItems.length === 0 ? (
-            <div className="p-6 text-sm text-gray-500">No requests found.</div>
-          ) : (
-            pageItems.map((r) => (
-              <div key={r._id} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 md:p-3 items-center">
-                <div className="md:col-span-4">
-                  <div className="font-medium">{r.name}</div>
-                  <div className="text-xs text-gray-600">{r.email}</div>
-                  <div className="mt-1 flex flex-wrap gap-2 text-xs text-gray-600">
-                    {r.linkedin && (
-                      <a className="underline" href={r.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
-                    )}
-                    {r.leetcode && (
-                      <a className="underline" href={r.leetcode} target="_blank" rel="noreferrer">LeetCode</a>
-                    )}
-                    {r.github && (
-                      <a className="underline" href={r.github} target="_blank" rel="noreferrer">GitHub</a>
-                    )}
-                  </div>
-                </div>
-                <div className="md:col-span-2 text-sm">{r.enrollmentNumber}</div>
-                <div className="md:col-span-2 text-sm">{r.branch}</div>
-                <div className="md:col-span-2">{statusPill(r.status)}</div>
+  {/* Table Header (Desktop) */}
+  <div className="hidden md:grid grid-cols-12 gap-2 px-2 py-2 text-xs font-medium text-gray-500">
+    <div className="col-span-4">Applicant</div>
+    <div className="col-span-2">Enrollment</div>
+    <div className="col-span-2">Branch</div>
+    <div className="col-span-2">Status</div>
+    <div className="col-span-2 text-right">Actions</div>
+  </div>
 
-                <div className="md:col-span-2 flex md:justify-end gap-2">
-                  {r.status === "under_review" ? (
-                    <>
-                      <button
-                        onClick={() => setConfirm({ id: r._id, action: "reject", name: r.name })}
-                        className="px-3 py-2 rounded-xl border text-sm border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800"
-                      >
-                        Reject
-                      </button>
-                      <button
-                        onClick={() => setConfirm({ id: r._id, action: "accept", name: r.name })}
-                        className="px-3 py-2 rounded-xl border text-sm border-emerald-600 bg-emerald-600 text-white hover:brightness-95"
-                      >
-                        Accept
-                      </button>
-                    </>
-                  ) : r.status === "accepted" ? (
-                    <span className="text-sm text-emerald-700">Accepted ✓</span>
-                  ) : (
-                    <span className="text-sm text-rose-700">Rejected ✕</span>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
+  {/* Scrollable List */}
+  <div className="divide-y rounded-2xl border border-gray-200 bg-white 
+                  max-h-[500px] overflow-y-auto">
+
+    {loading ? (
+      <div className="p-6 text-sm text-gray-500">Loading…</div>
+    ) : pageItems.length === 0 ? (
+      <div className="p-6 text-sm text-gray-500">No requests found.</div>
+    ) : (
+      pageItems.map((r) => (
+        <div key={r._id} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 md:p-3 items-center">
+
+          {/* Applicant Info */}
+          <div className="md:col-span-4">
+            <div className="font-medium">{r.name}</div>
+            <div className="text-xs text-gray-600">{r.email}</div>
+            <div className="mt-1 flex flex-wrap gap-2 text-xs text-gray-600">
+              {r.linkedin && <a className="underline" href={r.linkedin} target="_blank">LinkedIn</a>}
+              {r.leetcode && <a className="underline" href={r.leetcode} target="_blank">LeetCode</a>}
+              {r.github && <a className="underline" href={r.github} target="_blank">GitHub</a>}
+            </div>
+          </div>
+
+          <div className="md:col-span-2 text-sm">{r.enrollmentNumber}</div>
+          <div className="md:col-span-2 text-sm">{r.branch}</div>
+          <div className="md:col-span-2">{statusPill(r.status)}</div>
+
+          {/* Actions */}
+          <div className="md:col-span-2 flex md:justify-end gap-2">
+            {r.status === "under_review" ? (
+              <>
+                <button
+                  onClick={() => setConfirm({ id: r._id, action: "reject", name: r.name })}
+                  className="px-3 py-2 rounded-xl border text-sm border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800"
+                >
+                  Reject
+                </button>
+                <button
+                  onClick={() => setConfirm({ id: r._id, action: "accept", name: r.name })}
+                  className="px-3 py-2 rounded-xl border text-sm border-emerald-600 bg-emerald-600 text-white hover:brightness-95"
+                >
+                  Accept
+                </button>
+              </>
+            ) : r.status === "accepted" ? (
+              <span className="text-sm text-emerald-700">Accepted ✓</span>
+            ) : (
+              <span className="text-sm text-rose-700">Rejected ✕</span>
+            )}
+          </div>
         </div>
-      </div>
+      ))
+    )}
+  </div>
+</div>
+
 
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="mt-4 flex items-center justify-between text-sm">
-          <div className="text-gray-600">
-            Page {page} of {totalPages}
-          </div>
+          <div className="text-gray-600">Page {page} of {totalPages}</div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -323,7 +321,9 @@ export default function AdminSignupRequests() {
               <button
                 onClick={() => doAction(confirm.id, confirm.action)}
                 className={`px-3 py-2 rounded-xl text-white ${
-                  confirm.action === "accept" ? "bg-emerald-600 hover:brightness-95" : "bg-rose-600 hover:brightness-95"
+                  confirm.action === "accept"
+                    ? "bg-emerald-600 hover:brightness-95"
+                    : "bg-rose-600 hover:brightness-95"
                 }`}
               >
                 Yes, {confirm.action}
@@ -332,6 +332,7 @@ export default function AdminSignupRequests() {
           </div>
         </div>
       )}
+
     </div>
   );
 }
