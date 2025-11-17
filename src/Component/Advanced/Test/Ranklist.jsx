@@ -23,7 +23,7 @@ export const RankList = ({ students, currentUserId, loading }) => {
   if (loading) {
     return (
       <div className="bg-white rounded-xl shadow-md p-4 h-fit flex justify-center items-center">
-        <span className="text-primary font-semibold">Loading Rankings...</span>
+        <span className="text-primary font-semibold">Loading Your Rankings...</span>
       </div>
     );
   }
