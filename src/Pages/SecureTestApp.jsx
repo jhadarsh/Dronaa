@@ -511,7 +511,7 @@ useEffect(() => {
       }
     };
 
-    if (violations.length >= 3 && !defaulterMarkedRef.current) {
+    if (violations.length >=3 && !defaulterMarkedRef.current) {
       defaulterMarkedRef.current = true; // guard further calls
       markAndSubmit();
     }
