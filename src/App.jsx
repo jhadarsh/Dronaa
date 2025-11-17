@@ -1,6 +1,8 @@
 // src/App.jsx
 import React, { Suspense, useContext } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { Analytics } from "@vercel/analytics/react";
+
 
 import DisableInspect from "./API/Security/DisableInspect"; // adjust path if needed
 
@@ -91,6 +93,7 @@ function App() {
           </AuthProvider>
         </ErrorBoundary>
       </Router>
+      <Analytics />
     </DisableInspect>
   );
 }
