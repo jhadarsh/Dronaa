@@ -20,6 +20,7 @@ const Test = require('../models/Test');
  *  - tests: all tests created by this admin (no questions) sorted desc by createdAt
  *  - students: list of students who haven't attempted the latest test
  */
+// GET /api/admin/latest-unattempted
 router.get('/latest-unattempted', auth, async (req, res) => {
   try {
     const callerId = req.user && req.user.id;
@@ -42,13 +43,32 @@ router.get('/latest-unattempted', auth, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Admin branch not set' });
     }
 
-    // Build find filter for tests created by this admin
-    const createdByFilter = mongoose.isValidObjectId(callerId)
-      ? { createdBy: new mongoose.Types.ObjectId(callerId) }
-      : { createdBy: callerId };
+    // Find all users who belong to the same branch (these are the creators we may view)
+    const branchUsers = await User.find({ branch: adminBranch }).select('_id').lean();
+    const branchUserIds = branchUsers
+      .map(u => (u && u._id ? String(u._id) : null))
+      .filter(Boolean)
+      .map(id => new mongoose.Types.ObjectId(id));
 
-    // Load all tests created by this admin (exclude questions, __v) sorted newest first
-    const tests = await Test.find(createdByFilter)
+    if (branchUserIds.length === 0) {
+      return res.json({
+        success: true,
+        message: 'No tests found for this admin branch',
+        admin: {
+          id: String(adminUser._id || callerId),
+          name: adminUser.name || null,
+          email: adminUser.email || null,
+          branch: adminBranch
+        },
+        tests: [],
+        test: null,
+        notAttemptedCount: 0,
+        students: []
+      });
+    }
+
+    // Load all tests created by any user in this branch (exclude questions, __v) sorted newest first
+    const tests = await Test.find({ createdBy: { $in: branchUserIds } })
       .sort({ createdAt: -1 })
       .select('-questions -__v')
       .lean();
@@ -57,7 +77,7 @@ router.get('/latest-unattempted', auth, async (req, res) => {
       // still return success but with empty tests array for client convenience
       return res.json({
         success: true,
-        message: 'No tests found for this admin',
+        message: 'No tests found for this admin branch',
         admin: {
           id: String(adminUser._id || callerId),
           name: adminUser.name || null,
@@ -114,7 +134,7 @@ router.get('/latest-unattempted', auth, async (req, res) => {
 
     return res.json({
       success: true,
-      message: 'Latest test and unattempted students fetched for admin',
+      message: 'Latest test and unattempted students fetched for admin branch',
       admin: {
         id: String(adminUser._id || callerId),
         name: adminUser.name || null,
@@ -133,10 +153,9 @@ router.get('/latest-unattempted', auth, async (req, res) => {
   }
 });
 
-
 // POST /api/admin/unattempted-for-test
 // Body: { testId: "<test id>" }
-// Returns: test (the requested test), tests (all admin tests), students (unattempted for requested test)
+// Returns: test (the requested test), tests (all branch tests), students (unattempted for requested test)
 router.post('/unattempted-for-test', auth, async (req, res) => {
   try {
     const callerId = req.user && req.user.id;
@@ -169,26 +188,41 @@ router.post('/unattempted-for-test', auth, async (req, res) => {
     }
 
     // load the test requested (exclude questions to keep payload light)
-    const test = await Test.findById(testId).select('-questions -__v').lean();
+    const test = await Test.findById(testId).select('-questions -__v createdBy').lean();
     if (!test) {
       return res.status(404).json({ success: false, message: 'Test not found' });
     }
 
-    // Ensure the test belongs to this admin (createdBy). If you want to allow any admin of the branch
-    // to query tests not created by them, remove/comment this check.
-    if (test.createdBy && String(test.createdBy) !== String(callerId)) {
-      return res.status(403).json({ success: false, message: 'Forbidden: you did not create this test' });
+    // Ensure the test's creator belongs to this admin's branch.
+    if (test.createdBy) {
+      let creatorUser = null;
+      if (mongoose.isValidObjectId(test.createdBy)) {
+        creatorUser = await User.findById(test.createdBy).select('branch').lean();
+      }
+
+      // If we cannot find creator or creator has no branch, deny access for safety
+      if (!creatorUser || !creatorUser.branch) {
+        return res.status(403).json({ success: false, message: 'Forbidden: cannot verify test creator branch' });
+      }
+
+      if (String(creatorUser.branch) !== String(adminBranch)) {
+        return res.status(403).json({ success: false, message: 'Forbidden: you are not in the same branch as the test creator' });
+      }
+    } else {
+      // If test has no creator set, deny access (keeps behavior safe and consistent)
+      return res.status(403).json({ success: false, message: 'Forbidden: test creator unknown' });
     }
 
-    // Also fetch all tests created by this admin for the response (same as GET route)
-    const createdByFilter = mongoose.isValidObjectId(callerId)
-      ? { createdBy: new mongoose.Types.ObjectId(callerId) }
-      : { createdBy: callerId };
+    // Also fetch all tests created by any user in this branch for the response
+    const branchUsers = await User.find({ branch: adminBranch }).select('_id').lean();
+    const branchUserIds = branchUsers
+      .map(u => (u && u._id ? String(u._id) : null))
+      .filter(Boolean)
+      .map(id => new mongoose.Types.ObjectId(id));
 
-    const tests = await Test.find(createdByFilter)
-      .sort({ createdAt: -1 })
-      .select('-questions -__v')
-      .lean();
+    const tests = branchUserIds.length > 0
+      ? await Test.find({ createdBy: { $in: branchUserIds } }).sort({ createdAt: -1 }).select('-questions -__v').lean()
+      : [];
 
     // Find students in same branch (role student), exclude admin user
     const studentQuery = {
@@ -229,7 +263,7 @@ router.post('/unattempted-for-test', auth, async (req, res) => {
 
     return res.json({
       success: true,
-      message: 'Test and not-attempted students fetched for admin',
+      message: 'Test and not-attempted students fetched for admin branch',
       admin: {
         id: String(adminUser._id || callerId),
         name: adminUser.name || null,
@@ -246,5 +280,6 @@ router.post('/unattempted-for-test', auth, async (req, res) => {
     return res.status(500).json({ success: false, message: 'Server error', error: err.message });
   }
 });
+
 
 module.exports = router;

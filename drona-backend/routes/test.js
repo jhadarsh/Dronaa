@@ -122,65 +122,94 @@ router.post("/:testId/questions", auth, async (req, res) => {
         .json({ message: "Only the test creator can add questions" });
     }
 
-    // Validate and build question objects
+    // Validate and build question objects (strict schema)
     const toAdd = [];
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];
 
-      if (!q || typeof q !== "object") {
+      // must be an object
+      if (!q || typeof q !== "object" || Array.isArray(q)) {
         return res
           .status(400)
           .json({
-            message: `Each question must be an object (error at index ${i})`,
+            message: `Each question must be an object with fields { question, options, correctAnswer } (error at index ${i})`,
           });
       }
 
-      const { question, options, correctAnswer } = q;
-
-      if (!question || typeof question !== "string" || !question.trim()) {
+      // required fields presence
+      if (!Object.prototype.hasOwnProperty.call(q, "question")) {
+        return res
+          .status(400)
+          .json({ message: `Missing 'question' field (error at index ${i})` });
+      }
+      if (!Object.prototype.hasOwnProperty.call(q, "options")) {
+        return res
+          .status(400)
+          .json({ message: `Missing 'options' field (error at index ${i})` });
+      }
+      if (!Object.prototype.hasOwnProperty.call(q, "correctAnswer")) {
         return res
           .status(400)
           .json({
-            message: `question is required and must be a non-empty string (error at index ${i})`,
+            message: `Missing 'correctAnswer' field (error at index ${i})`,
           });
       }
 
-      // options if provided must be an array of non-empty strings
-      let opts = [];
-      if (options !== undefined && options !== null) {
-        if (!Array.isArray(options)) {
-          return res
-            .status(400)
-            .json({
-              message: `options must be an array of strings (error at index ${i})`,
-            });
-        }
-        opts = options
-          .map((o) => (typeof o === "string" ? o.trim() : ""))
-          .filter(Boolean);
+      // question: non-empty string
+      const questionRaw = q.question;
+      if (
+        typeof questionRaw !== "string" ||
+        questionRaw.trim().length === 0
+      ) {
+        return res
+          .status(400)
+          .json({
+            message: `Field 'question' must be a non-empty string (error at index ${i})`,
+          });
+      }
+      const question = questionRaw.trim();
+
+      // options: required array of at least 2 non-empty strings
+      if (!Array.isArray(q.options)) {
+        return res
+          .status(400)
+          .json({
+            message: `Field 'options' must be an array of strings (error at index ${i})`,
+          });
+      }
+      const options = q.options
+        .map((o) => (typeof o === "string" ? o.trim() : ""))
+        .filter(Boolean);
+      if (options.length < 2) {
+        return res
+          .status(400)
+          .json({
+            message: `Field 'options' must contain at least 2 non-empty strings (error at index ${i})`,
+          });
       }
 
-      // correctAnswer if provided must be a string
-      let corr = undefined;
-      if (correctAnswer !== undefined && correctAnswer !== null) {
-        if (typeof correctAnswer !== "string") {
-          return res
-            .status(400)
-            .json({
-              message: `correctAnswer must be a string (error at index ${i})`,
-            });
-        }
-        corr = correctAnswer.trim();
-        // OPTIONAL: enforce correctAnswer exists in options (uncomment if desired)
-        // if (opts.length > 0 && !opts.includes(corr)) {
-        //   return res.status(400).json({ message: `correctAnswer must match one of the options (error at index ${i})` });
-        // }
+      // correctAnswer: required non-empty string and must match one of options
+      if (typeof q.correctAnswer !== "string" || q.correctAnswer.trim().length === 0) {
+        return res
+          .status(400)
+          .json({
+            message: `Field 'correctAnswer' must be a non-empty string (error at index ${i})`,
+          });
+      }
+      const correctAnswer = q.correctAnswer.trim();
+      if (!options.includes(correctAnswer)) {
+        return res
+          .status(400)
+          .json({
+            message: `Field 'correctAnswer' must exactly match one of the provided options (error at index ${i})`,
+          });
       }
 
+      // Build sanitized question object
       toAdd.push({
-        question: question.trim(),
-        options: opts,
-        correctAnswer: corr,
+        question,
+        options,
+        correctAnswer,
       });
     }
 
@@ -203,6 +232,7 @@ router.post("/:testId/questions", auth, async (req, res) => {
       .json({ message: "Server error", error: err.message });
   }
 });
+
 
 // GET /api/tests/active
 // Returns active tests for the logged-in user where test creator's branch === user's branch

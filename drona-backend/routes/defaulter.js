@@ -103,6 +103,7 @@ router.post('/mark', auth, async (req, res) => {
  * Finds all Defaulter docs whose tests were created by this admin, returns the list
  * and the "latest" one (based on populated test.createdAt descending).
  */
+// GET /api/defaulters/admin/latest
 router.get('/admin/latest', auth, async (req, res) => {
   try {
     const callerId = req.user && req.user.id;
@@ -112,19 +113,39 @@ router.get('/admin/latest', auth, async (req, res) => {
     if (!adminUser) return res.status(404).json({ success: false, message: 'User not found' });
     if (adminUser.role !== 'admin') return res.status(403).json({ success: false, message: 'Forbidden: admin only' });
 
-    // Find tests created by this admin
-    const createdByFilter = mongoose.isValidObjectId(callerId)
-      ? { createdBy: new mongoose.Types.ObjectId(callerId) }
-      : { createdBy: callerId };
+    // Find all users in the same branch as caller (to treat them as creators we can view)
+    const branch = adminUser.branch;
+    if (!branch) {
+      return res.status(400).json({ success: false, message: 'Admin branch is not set' });
+    }
 
-    const adminTests = await Test.find(createdByFilter)
-      .select('_id title startDate createdAt')
+    const branchUsers = await User.find({ branch }).select('_id').lean();
+    const branchUserIds = branchUsers
+      .map(u => u && u._id ? String(u._id) : null)
+      .filter(Boolean)
+      .map(id => new mongoose.Types.ObjectId(id));
+
+    if (branchUserIds.length === 0) {
+      // No creators in this branch -> return empty result
+      return res.json({
+        success: true,
+        message: 'No tests found for admins in this branch',
+        admin: { id: String(adminUser._id), name: adminUser.name, email: adminUser.email, branch: adminUser.branch },
+        allDefaulters: [],
+        latest: null,
+        tests: []
+      });
+    }
+
+    // Find tests created by any user in the same branch
+    const adminTests = await Test.find({ createdBy: { $in: branchUserIds } })
+      .select('_id title startDate createdAt createdBy')
       .lean();
 
     if (!adminTests || adminTests.length === 0) {
       return res.json({
         success: true,
-        message: 'No tests found for admin',
+        message: 'No tests found for admins in this branch',
         admin: { id: String(adminUser._id), name: adminUser.name, email: adminUser.email, branch: adminUser.branch },
         allDefaulters: [],
         latest: null,
@@ -176,7 +197,7 @@ router.get('/admin/latest', auth, async (req, res) => {
 
     return res.json({
       success: true,
-      message: 'Defaulters for admin tests fetched',
+      message: 'Defaulters for branch tests fetched',
       admin: { id: String(adminUser._id), name: adminUser.name, email: adminUser.email, branch: adminUser.branch },
       allDefaulters: defaulterDocs,
       latest,
@@ -188,12 +209,7 @@ router.get('/admin/latest', auth, async (req, res) => {
   }
 });
 
-/**
- * POST /api/defaulters/for-test
- * - Body: { testId }
- * - returns: { success, test, defaulters, meta, tests }
- *   where `tests` is the same list of populated tests from defaulter docs for this admin.
- */
+// POST /api/defaulters/for-test
 router.post('/for-test', auth, async (req, res) => {
   try {
     const callerId = req.user && req.user.id;
@@ -208,12 +224,29 @@ router.post('/for-test', auth, async (req, res) => {
     if (!adminUser) return res.status(404).json({ success: false, message: 'User not found' });
     if (adminUser.role !== 'admin') return res.status(403).json({ success: false, message: 'Forbidden: admin only' });
 
-    // Load test and ensure it belongs to caller
+    // Load test
     const testDoc = await Test.findById(testId).select('_id createdBy title startDate createdAt').lean();
     if (!testDoc) return res.status(404).json({ success: false, message: 'Test not found' });
 
-    if (testDoc.createdBy && String(testDoc.createdBy) !== String(callerId)) {
-      return res.status(403).json({ success: false, message: 'Forbidden: you did not create this test' });
+    // If test has a creator, ensure caller's branch matches creator's branch
+    if (testDoc.createdBy) {
+      const creatorId = testDoc.createdBy;
+      let creatorUser = null;
+      if (mongoose.isValidObjectId(creatorId)) {
+        creatorUser = await User.findById(creatorId).select('branch').lean();
+      }
+
+      // If we cannot find creator or creator has no branch, deny access for safety
+      if (!creatorUser || !creatorUser.branch) {
+        return res.status(403).json({ success: false, message: 'Forbidden: cannot verify test creator branch' });
+      }
+
+      if (String(creatorUser.branch) !== String(adminUser.branch)) {
+        return res.status(403).json({ success: false, message: 'Forbidden: you are not in the same branch as the test creator' });
+      }
+    } else {
+      // If test has no creator set, deny access (optional: you can change to allow)
+      return res.status(403).json({ success: false, message: 'Forbidden: test creator unknown' });
     }
 
     // Find the defaulter doc for this test
@@ -222,13 +255,15 @@ router.post('/for-test', auth, async (req, res) => {
       .populate('defaulters', 'name email enrollmentNumber')
       .lean();
 
-    // Additionally build the same tests list (all tests present in defaulter docs for this admin)
-    // We'll fetch admin's tests that appear in Defaulter documents
-    const createdByFilter = mongoose.isValidObjectId(callerId)
-      ? { createdBy: new mongoose.Types.ObjectId(callerId) }
-      : { createdBy: callerId };
+    // Additionally build the same tests list (all tests present in Defaulter documents for this branch)
+    const branch = adminUser.branch;
+    const branchUsers = await User.find({ branch }).select('_id').lean();
+    const branchUserIds = branchUsers
+      .map(u => u && u._id ? String(u._id) : null)
+      .filter(Boolean)
+      .map(id => new mongoose.Types.ObjectId(id));
 
-    const adminTests = await Test.find(createdByFilter).select('_id title startDate createdAt').lean();
+    const adminTests = await Test.find({ createdBy: { $in: branchUserIds } }).select('_id title startDate createdAt').lean();
     const adminTestIds = adminTests.map(t => String(t._id)).filter(Boolean).map(id => new mongoose.Types.ObjectId(id));
 
     const defaulterDocs = await Defaulter.find({ test: { $in: adminTestIds } })
@@ -272,5 +307,6 @@ router.post('/for-test', auth, async (req, res) => {
     return res.status(500).json({ success: false, message: 'Server error', error: err.message });
   }
 });
+
 
 module.exports = router;
