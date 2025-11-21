@@ -41,6 +41,10 @@ router.get('/rankings/branch/:branch', async (req, res) => {
       {
         $project: {
           passwordHash: 0,
+          leetcode: 0,
+          github: 0,
+          email: 0,
+          testsGiven: 0,
           __v: 0
         }
       }
@@ -57,7 +61,7 @@ router.get('/rankings/branch/:branch', async (req, res) => {
       email: { $ne: excludedEmail }
     });
 
-    return res.json({ branch, count, results });
+    return res.json({ message:"Test de le bhai response dekhne ke liye nhi bnaya tha platform.", branch, count, results });
   } catch (err) {
     console.error('GET /api/users/rankings/branch/:branch error:', err);
 
