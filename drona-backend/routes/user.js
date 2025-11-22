@@ -17,15 +17,27 @@ router.get('/rankings/branch/:branch', async (req, res) => {
     const excludedId = "6917dc4dfa0326a21fb2584c";
     const excludedEmail = "tnpheadit@dronaa.com";
 
+    // ✅ Check user role
+    const isAdmin = req.user?.role === "admin";
+
+    // ❗ Projection based on role
+    const projectionFields = isAdmin
+      ? {                             // non-admin users (exclude sensitive fields)
+          passwordHash: 0,
+          leetcode: 0,
+          github: 0,
+          email: 0,
+          testsGiven: 0,
+          __v: 0
+        }: { passwordHash: 0, __v: 0 } ;
+
     const pipeline = [
-      // Exclude specific user
       {
         $match: {
           _id: { $ne: new mongoose.Types.ObjectId(excludedId) },
           email: { $ne: excludedEmail }
         }
       },
-      // Match branch case-insensitive
       {
         $match: {
           branch: { $regex: `^${branch}$`, $options: 'i' }
@@ -38,16 +50,7 @@ router.get('/rankings/branch/:branch', async (req, res) => {
         }
       },
       { $sort: { totalMarks: -1, name: 1 } },
-      {
-        $project: {
-          passwordHash: 0,
-          leetcode: 0,
-          github: 0,
-          email: 0,
-          testsGiven: 0,
-          __v: 0
-        }
-      }
+      { $project: projectionFields }  // <-- 🔥 role-based projection applied here
     ];
 
     if (skip) pipeline.push({ $skip: skip });
@@ -61,7 +64,13 @@ router.get('/rankings/branch/:branch', async (req, res) => {
       email: { $ne: excludedEmail }
     });
 
-    return res.json({ message:"Test de le bhai response dekhne ke liye nhi bnaya tha platform.", branch, count, results });
+    return res.json({
+      message: "Test de le bhai response dekhne ke liye nhi bnaya tha platform.",
+      branch,
+      count,
+      results
+    });
+
   } catch (err) {
     console.error('GET /api/users/rankings/branch/:branch error:', err);
 
@@ -75,6 +84,7 @@ router.get('/rankings/branch/:branch', async (req, res) => {
     return res.status(500).json({ message: 'Server error', error: err.message });
   }
 });
+
 
 
 // Complete IT not branch wise rankings
